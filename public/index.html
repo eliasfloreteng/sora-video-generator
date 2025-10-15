@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sora 2 Video Generator</title>
+    <link rel="stylesheet" href="/output.css" />
+  </head>
+  <body class="bg-gray-50 min-h-screen">
+    <!-- Auth Modal -->
+    <div
+      id="authModal"
+      class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50"
+    >
+      <div class="bg-white rounded-lg p-8 max-w-md w-full mx-4">
+        <h2 class="text-2xl font-bold mb-6 text-gray-800">
+          Welcome to Sora 2 Video Generator
+        </h2>
+
+        <div class="mb-6">
+          <label class="flex items-center mb-4 cursor-pointer">
+            <input
+              type="radio"
+              name="authType"
+              value="password"
+              checked
+              class="mr-2"
+            />
+            <span class="text-gray-700">Use server password</span>
+          </label>
+          <label class="flex items-center cursor-pointer">
+            <input type="radio" name="authType" value="ownKey" class="mr-2" />
+            <span class="text-gray-700">Use my own API key</span>
+          </label>
+        </div>
+
+        <div id="passwordField" class="mb-4">
+          <label class="block text-gray-700 mb-2">Server Password</label>
+          <input
+            type="password"
+            id="password"
+            class="input-field"
+            placeholder="Enter password"
+          />
+        </div>
+
+        <div id="apiKeyField" class="mb-4 hidden">
+          <label class="block text-gray-700 mb-2">OpenAI API Key</label>
+          <input
+            type="password"
+            id="apiKey"
+            class="input-field"
+            placeholder="sk-..."
+          />
+        </div>
+
+        <button id="loginBtn" class="btn-primary w-full">Continue</button>
+        <p id="authError" class="text-red-500 text-sm mt-2 hidden"></p>
+      </div>
+    </div>
+
+    <!-- Main App -->
+    <div id="mainApp" class="hidden">
+      <nav class="bg-white shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+          <h1 class="text-2xl font-bold text-gray-900">
+            Sora 2 Video Generator
+          </h1>
+        </div>
+      </nav>
+
+      <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <!-- Generation Form -->
+        <div class="card mb-8">
+          <h2 class="text-xl font-semibold mb-4 text-gray-800">
+            Create New Video
+          </h2>
+
+          <div class="mb-4">
+            <label class="block text-gray-700 mb-2">Prompt</label>
+            <textarea
+              id="prompt"
+              rows="3"
+              class="input-field"
+              placeholder="Describe the video you want to generate..."
+            ></textarea>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+            <div>
+              <label class="block text-gray-700 mb-2">Model</label>
+              <select id="model" class="input-field">
+                <option value="sora-2">Sora 2 (Fast)</option>
+                <option value="sora-2-pro">Sora 2 Pro (High Quality)</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-gray-700 mb-2">Resolution</label>
+              <select id="size" class="input-field">
+                <option value="1280x720">720p (1280x720)</option>
+                <option value="1920x1080">1080p (1920x1080)</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-gray-700 mb-2">Duration</label>
+              <select id="seconds" class="input-field">
+                <option value="4">4 seconds</option>
+                <option value="8">8 seconds</option>
+                <option value="12">12 seconds</option>
+              </select>
+            </div>
+          </div>
+
+          <button id="generateBtn" class="btn-primary">Generate Video</button>
+        </div>
+
+        <!-- Active Generations -->
+        <div id="activeGenerations" class="mb-8"></div>
+
+        <!-- Video Library -->
+        <div class="card">
+          <h2 class="text-xl font-semibold mb-4 text-gray-800">
+            Video Library
+          </h2>
+          <div
+            id="videoLibrary"
+            class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"
+          >
+            <p class="text-gray-500 col-span-full text-center py-8">
+              No videos yet. Generate your first video above!
+            </p>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <script src="/app.js"></script>
+  </body>
+</html>
