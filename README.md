@@ -1,21 +1,126 @@
-# bun-react-tailwind-shadcn-template
+# Sora 2 Video Generator
 
-To install dependencies:
+A web application for generating, viewing, and downloading videos using OpenAI's Sora 2 API. Built with Bun, React, and TypeScript.
 
-```bash
+## Features
+
+- **Dual Authentication**: Use a shared password for server-managed API key, or provide your own OpenAI API key
+- **Video Generation**: Create videos with customizable prompts, duration (4-12 seconds), and resolution (720p/1080p)
+- **Real-time Status Polling**: Automatically tracks generation progress with 5-second polling intervals
+- **Local Storage Persistence**: Video generation IDs are stored in browser localStorage for later access
+- **Video Download**: Stream and download completed videos directly from the interface
+- **Responsive UI**: Clean, modern interface built with Radix UI and Tailwind CSS
+
+## Setup
+
+### 1. Environment Configuration
+
+Copy the example environment file and configure it:
+
+```sh
+cp .env.example .env
+```
+
+Edit `.env` and set your values:
+
+```env
+# Server configuration
+PORT=3000
+
+# OpenAI API Configuration
+OPENAI_API_KEY=your_openai_api_key_here
+
+# Access password (users can use this password to access the server's API key)
+ACCESS_PASSWORD=your_secure_password_here
+
+# Temporary video storage directory
+TEMP_VIDEO_DIR=./temp_videos
+```
+
+### 2. Install Dependencies
+
+```sh
 bun install
 ```
 
-To start a development server:
+### 3. Run the Application
 
-```bash
+Development mode (with hot reloading):
+```sh
 bun dev
 ```
 
-To run for production:
-
-```bash
+Production mode:
+```sh
 bun start
 ```
 
-This project was created using `bun init` in bun v1.3.0. [Bun](https://bun.com) is a fast all-in-one JavaScript runtime.
+The application will be available at `http://localhost:3000`
+
+## Usage
+
+### Authentication
+
+1. **Using Server Password**: Enter the password configured in `.env` to use the server's OpenAI API key
+2. **Using Your Own API Key**: Switch to "API Key" tab and enter your own OpenAI API key (must start with `sk-`)
+
+### Generating Videos
+
+1. After authentication, you'll see the video generation form
+2. Enter a descriptive prompt for your video
+3. Select duration (4, 8, or 12 seconds)
+4. Choose resolution (720p or 1080p)
+5. Click "Generate Video"
+
+### Managing Videos
+
+- Videos are automatically polled for status updates every 5 seconds
+- Once completed, a "Download" button appears
+- Video IDs are stored in your browser's localStorage
+- Remove videos from your list using the trash icon
+- All video generation IDs persist across sessions
+
+## Architecture
+
+### Backend (`server/`)
+
+- **auth.ts**: Session management and authentication logic
+- **video-service.ts**: OpenAI API integration with polling mechanism
+- **types.ts**: TypeScript interfaces
+- **index.ts**: Main server with API routes
+
+### Frontend (`src/`)
+
+- **App.tsx**: Main application component
+- **components/AuthForm.tsx**: Login interface
+- **components/VideoGenerationForm.tsx**: Video creation form
+- **components/VideoList.tsx**: Video status and download manager
+- **hooks/useAuth.ts**: Authentication state management
+- **hooks/useVideoStorage.ts**: localStorage integration
+
+## API Endpoints
+
+- `POST /api/auth` - Authenticate with password or API key
+- `POST /api/logout` - End session
+- `GET /api/session` - Validate current session
+- `POST /api/videos` - Create video generation job
+- `GET /api/videos/:jobId` - Get video job status
+- `POST /api/videos/batch` - Get multiple video jobs
+- `GET /api/videos/:jobId/download` - Download completed video
+
+## Security Notes
+
+- Sessions are stored in-memory (use Redis for production)
+- Videos are not permanently stored on the server
+- API keys are never exposed to the client
+- Each user's API key is isolated to their session
+
+## Technologies
+
+- **Bun**: Runtime and package manager
+- **React 19**: UI framework
+- **TypeScript**: Type safety
+- **OpenAI SDK**: API integration
+- **Radix UI**: Accessible component primitives
+- **Tailwind CSS**: Styling
+- **Lucide React**: Icons

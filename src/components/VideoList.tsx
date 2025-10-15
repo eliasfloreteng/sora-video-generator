@@ -1,0 +1,210 @@
+import { useEffect, useState } from 'react';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
+import { Button } from './ui/button';
+import { Download, Loader2, CheckCircle, XCircle, Clock, Trash2 } from 'lucide-react';
+
+interface VideoJob {
+  id: string;
+  status: 'pending' | 'processing' | 'completed' | 'failed';
+  prompt: string;
+  duration?: number;
+  resolution?: string;
+  videoUrl?: string;
+  error?: string;
+  createdAt: number;
+}
+
+interface VideoListProps {
+  sessionId: string;
+  videoIds: string[];
+  onRemoveVideo: (id: string) => void;
+}
+
+export function VideoList({ sessionId, videoIds, onRemoveVideo }: VideoListProps) {
+  const [videos, setVideos] = useState<VideoJob[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (videoIds.length === 0) {
+      setVideos([]);
+      setLoading(false);
+      return;
+    }
+
+    fetchVideos();
+    const interval = setInterval(fetchVideos, 5000); // Poll every 5 seconds
+
+    return () => clearInterval(interval);
+  }, [videoIds, sessionId]);
+
+  async function fetchVideos() {
+    try {
+      const response = await fetch('/api/videos/batch', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-session-id': sessionId,
+        },
+        body: JSON.stringify({ jobIds: videoIds }),
+      });
+
+      if (response.ok) {
+        const jobs = await response.json();
+        setVideos(jobs);
+      }
+    } catch (error) {
+      console.error('Error fetching videos:', error);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleDownload(videoId: string) {
+    try {
+      const response = await fetch(`/api/videos/${videoId}/download`, {
+        headers: {
+          'x-session-id': sessionId,
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to download video');
+      }
+
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `video-${videoId}.mp4`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+    } catch (error) {
+      console.error('Error downloading video:', error);
+      alert('Failed to download video');
+    }
+  }
+
+  function getStatusIcon(status: string) {
+    switch (status) {
+      case 'completed':
+        return <CheckCircle className="w-5 h-5 text-green-500" />;
+      case 'failed':
+        return <XCircle className="w-5 h-5 text-red-500" />;
+      case 'processing':
+      case 'pending':
+        return <Loader2 className="w-5 h-5 text-blue-500 animate-spin" />;
+      default:
+        return <Clock className="w-5 h-5 text-gray-500" />;
+    }
+  }
+
+  function getStatusText(status: string) {
+    switch (status) {
+      case 'completed':
+        return 'Completed';
+      case 'failed':
+        return 'Failed';
+      case 'processing':
+        return 'Processing';
+      case 'pending':
+        return 'Pending';
+      default:
+        return 'Unknown';
+    }
+  }
+
+  if (loading && videoIds.length > 0) {
+    return (
+      <Card>
+        <CardContent className="flex items-center justify-center py-12">
+          <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (videos.length === 0) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Your Videos</CardTitle>
+          <CardDescription>Videos you generate will appear here</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <p className="text-center text-muted-foreground py-8">
+            No videos yet. Create your first video above!
+          </p>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Your Videos</CardTitle>
+        <CardDescription>
+          {videos.length} video{videos.length !== 1 ? 's' : ''}
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <div className="space-y-4">
+          {videos.map(video => (
+            <div
+              key={video.id}
+              className="border rounded-lg p-4 space-y-3"
+            >
+              <div className="flex items-start justify-between gap-4">
+                <div className="flex-1 min-w-0">
+                  <p className="font-medium text-sm truncate">{video.prompt}</p>
+                  <div className="flex items-center gap-4 mt-1 text-xs text-muted-foreground">
+                    {video.duration && <span>{video.duration}s</span>}
+                    {video.resolution && <span>{video.resolution}</span>}
+                    <span>{new Date(video.createdAt).toLocaleDateString()}</span>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  {getStatusIcon(video.status)}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-muted-foreground">
+                  {getStatusText(video.status)}
+                </span>
+
+                <div className="flex gap-2">
+                  {video.status === 'completed' && (
+                    <Button
+                      size="sm"
+                      onClick={() => handleDownload(video.id)}
+                      className="gap-2"
+                    >
+                      <Download className="w-4 h-4" />
+                      Download
+                    </Button>
+                  )}
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => onRemoveVideo(video.id)}
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </Button>
+                </div>
+              </div>
+
+              {video.error && (
+                <div className="text-sm text-red-500 bg-red-50 p-2 rounded">
+                  {video.error}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
