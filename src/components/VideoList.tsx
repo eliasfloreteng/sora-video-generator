@@ -9,8 +9,10 @@ interface VideoJob {
   prompt: string;
   duration?: number;
   resolution?: string;
+  aspectRatio?: 'portrait' | 'landscape';
   videoUrl?: string;
   error?: string;
+  progress?: number;
   createdAt: number;
 }
 
@@ -162,6 +164,9 @@ export function VideoList({ sessionId, videoIds, onRemoveVideo }: VideoListProps
                   <div className="flex items-center gap-4 mt-1 text-xs text-muted-foreground">
                     {video.duration && <span>{video.duration}s</span>}
                     {video.resolution && <span>{video.resolution}</span>}
+                    {video.aspectRatio && (
+                      <span className="capitalize">{video.aspectRatio}</span>
+                    )}
                     <span>{new Date(video.createdAt).toLocaleDateString()}</span>
                   </div>
                 </div>
@@ -170,12 +175,34 @@ export function VideoList({ sessionId, videoIds, onRemoveVideo }: VideoListProps
                 </div>
               </div>
 
-              <div className="flex items-center justify-between">
-                <span className="text-sm text-muted-foreground">
-                  {getStatusText(video.status)}
-                </span>
+              {/* Progress bar for processing/pending videos */}
+              {(video.status === 'processing' || video.status === 'pending') && (
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-xs text-muted-foreground">
+                    <span>{getStatusText(video.status)}</span>
+                    {typeof video.progress === 'number' && (
+                      <span>{video.progress}%</span>
+                    )}
+                  </div>
+                  <div className="w-full bg-gray-200 rounded-full h-2 overflow-hidden">
+                    <div
+                      className="bg-blue-500 h-2 rounded-full transition-all duration-500 ease-out"
+                      style={{
+                        width: `${typeof video.progress === 'number' ? video.progress : 0}%`,
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
 
-                <div className="flex gap-2">
+              <div className="flex items-center justify-between">
+                {(video.status === 'completed' || video.status === 'failed') && (
+                  <span className="text-sm text-muted-foreground">
+                    {getStatusText(video.status)}
+                  </span>
+                )}
+
+                <div className="flex gap-2 ml-auto">
                   {video.status === 'completed' && (
                     <Button
                       size="sm"

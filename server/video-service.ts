@@ -22,14 +22,29 @@ export async function createVideoGeneration(
       createParams.seconds = request.duration.toString();
     }
 
+    // Convert resolution and aspect ratio to OpenAI's size format
     if (request.resolution) {
-      // Convert resolution format (e.g., "720p", "1080p") to size format (e.g., "720x1280", "1080x1920")
-      if (request.resolution === '720p') {
-        createParams.size = '720x1280';
-      } else if (request.resolution === '1080p') {
-        createParams.size = '1080x1920';
+      const aspectRatio = request.aspectRatio || 'portrait';
+
+      // Map resolution + aspect ratio to size format (widthxheight)
+      if (aspectRatio === 'portrait') {
+        // Portrait: 9:16 aspect ratio (vertical)
+        if (request.resolution === '720p') {
+          createParams.size = '720x1280';
+        } else if (request.resolution === '1080p') {
+          createParams.size = '1080x1920';
+        } else {
+          createParams.size = request.resolution;
+        }
       } else {
-        createParams.size = request.resolution;
+        // Landscape: 16:9 aspect ratio (horizontal)
+        if (request.resolution === '720p') {
+          createParams.size = '1280x720';
+        } else if (request.resolution === '1080p') {
+          createParams.size = '1920x1080';
+        } else {
+          createParams.size = request.resolution;
+        }
       }
     }
 
@@ -42,6 +57,7 @@ export async function createVideoGeneration(
       prompt: request.prompt,
       duration: request.duration,
       resolution: request.resolution,
+      aspectRatio: request.aspectRatio,
       createdAt: Date.now(),
     };
 

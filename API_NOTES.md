@@ -31,14 +31,21 @@ const response = await openai.videos.downloadContent(videoId);
 const blob = await response.blob();
 ```
 
-## Resolution Mapping
+## Resolution and Aspect Ratio Mapping
 
-Our UI uses simplified resolution labels, which are mapped to OpenAI's size format:
+Our UI uses simplified resolution labels and aspect ratios, which are mapped to OpenAI's size format:
 
+### Portrait (9:16 - Vertical)
 | UI Label | OpenAI Size Format |
 |----------|-------------------|
 | 720p     | 720x1280         |
 | 1080p    | 1080x1920        |
+
+### Landscape (16:9 - Horizontal)
+| UI Label | OpenAI Size Format |
+|----------|-------------------|
+| 720p     | 1280x720         |
+| 1080p    | 1920x1080        |
 
 ## Duration Options
 

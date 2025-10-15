@@ -5,8 +5,9 @@ A web application for generating, viewing, and downloading videos using OpenAI's
 ## Features
 
 - **Dual Authentication**: Use a shared password for server-managed API key, or provide your own OpenAI API key
-- **Video Generation**: Create videos with customizable prompts, duration (4-12 seconds), and resolution (720p/1080p)
+- **Video Generation**: Create videos with customizable prompts, duration (4-12 seconds), aspect ratio (portrait/landscape), and resolution (720p/1080p)
 - **Real-time Status Polling**: Automatically tracks generation progress with 5-second polling intervals
+- **Progress Indicators**: Visual progress bars showing generation completion percentage (0-100%)
 - **Local Storage Persistence**: Video generation IDs are stored in browser localStorage for later access
 - **Video Download**: Stream and download completed videos directly from the interface
 - **Responsive UI**: Clean, modern interface built with Radix UI and Tailwind CSS
@@ -69,12 +70,14 @@ The application will be available at `http://localhost:3000`
 1. After authentication, you'll see the video generation form
 2. Enter a descriptive prompt for your video
 3. Select duration (4, 8, or 12 seconds)
-4. Choose resolution (720p or 1080p)
-5. Click "Generate Video"
+4. Choose aspect ratio (Portrait 9:16 or Landscape 16:9)
+5. Select resolution (720p or 1080p)
+6. Click "Generate Video"
 
 ### Managing Videos
 
 - Videos are automatically polled for status updates every 5 seconds
+- Progress indicators show generation progress (0-100%)
 - Once completed, a "Download" button appears
 - Video IDs are stored in your browser's localStorage
 - Remove videos from your list using the trash icon

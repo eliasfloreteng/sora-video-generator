@@ -2,6 +2,7 @@ export interface VideoGenerationRequest {
   prompt: string;
   duration?: number;
   resolution?: string;
+  aspectRatio?: 'portrait' | 'landscape';
 }
 
 export interface VideoJob {
@@ -10,6 +11,7 @@ export interface VideoJob {
   prompt: string;
   duration?: number;
   resolution?: string;
+  aspectRatio?: 'portrait' | 'landscape';
   videoUrl?: string;
   error?: string;
   progress?: number;

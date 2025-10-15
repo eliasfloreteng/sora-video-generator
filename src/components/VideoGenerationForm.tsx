@@ -21,6 +21,7 @@ export function VideoGenerationForm({ sessionId, onVideoCreated }: VideoGenerati
   const [prompt, setPrompt] = useState('');
   const [duration, setDuration] = useState('8');
   const [resolution, setResolution] = useState('720p');
+  const [aspectRatio, setAspectRatio] = useState<'portrait' | 'landscape'>('portrait');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -40,6 +41,7 @@ export function VideoGenerationForm({ sessionId, onVideoCreated }: VideoGenerati
           prompt,
           duration: parseInt(duration),
           resolution,
+          aspectRatio,
         }),
       });
 
@@ -82,7 +84,7 @@ export function VideoGenerationForm({ sessionId, onVideoCreated }: VideoGenerati
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="duration">Duration (seconds)</Label>
               <Select value={duration} onValueChange={setDuration} disabled={loading}>
@@ -93,6 +95,19 @@ export function VideoGenerationForm({ sessionId, onVideoCreated }: VideoGenerati
                   <SelectItem value="4">4 seconds</SelectItem>
                   <SelectItem value="8">8 seconds</SelectItem>
                   <SelectItem value="12">12 seconds</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="aspectRatio">Aspect Ratio</Label>
+              <Select value={aspectRatio} onValueChange={(val: 'portrait' | 'landscape') => setAspectRatio(val)} disabled={loading}>
+                <SelectTrigger id="aspectRatio">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="portrait">Portrait (9:16)</SelectItem>
+                  <SelectItem value="landscape">Landscape (16:9)</SelectItem>
                 </SelectContent>
               </Select>
             </div>
