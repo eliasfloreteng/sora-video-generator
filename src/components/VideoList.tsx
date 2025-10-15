@@ -17,12 +17,12 @@ interface VideoJob {
 }
 
 interface VideoListProps {
-  sessionId: string;
+  token: string;
   videoIds: string[];
   onRemoveVideo: (id: string) => void;
 }
 
-export function VideoList({ sessionId, videoIds, onRemoveVideo }: VideoListProps) {
+export function VideoList({ token, videoIds, onRemoveVideo }: VideoListProps) {
   const [videos, setVideos] = useState<VideoJob[]>([]);
   const [loading, setLoading] = useState(true);
   const [missingIds, setMissingIds] = useState<Set<string>>(new Set());
@@ -38,7 +38,7 @@ export function VideoList({ sessionId, videoIds, onRemoveVideo }: VideoListProps
     const interval = setInterval(fetchVideos, 5000); // Poll every 5 seconds
 
     return () => clearInterval(interval);
-  }, [videoIds, sessionId]);
+  }, [videoIds, token]);
 
   async function fetchVideos() {
     try {
@@ -46,7 +46,7 @@ export function VideoList({ sessionId, videoIds, onRemoveVideo }: VideoListProps
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-session-id': sessionId,
+          'Authorization': `Bearer ${token}`,
         },
         body: JSON.stringify({ jobIds: videoIds }),
       });
@@ -85,7 +85,7 @@ export function VideoList({ sessionId, videoIds, onRemoveVideo }: VideoListProps
     try {
       const response = await fetch(`/api/videos/${videoId}/download`, {
         headers: {
-          'x-session-id': sessionId,
+          'Authorization': `Bearer ${token}`,
         },
       });
 

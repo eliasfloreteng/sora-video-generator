@@ -28,3 +28,10 @@ export interface SessionData {
   useServerKey: boolean;
   userApiKey?: string;
 }
+
+export interface TokenPayload {
+  useServerKey: boolean;
+  userApiKey?: string;
+  iat: number;
+  exp?: number;
+}

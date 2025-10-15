@@ -121,10 +121,12 @@ The application will be available at `http://localhost:3000`
 - Only video IDs are stored locally - actual video content is streamed from OpenAI
 
 ### Security
-- Sessions are stored in-memory (use Redis for production)
+- **Stateless JWT authentication** - No server-side session storage required
+- Cryptographically signed tokens (HS256 algorithm)
+- 7-day token expiration with automatic validation
 - Videos are not permanently stored on the server
 - API keys are never exposed to the client
-- Each user's API key is isolated to their session
+- Each user's API key is isolated to their token payload
 
 ## Technologies
 
@@ -132,6 +134,7 @@ The application will be available at `http://localhost:3000`
 - **React 19**: UI framework
 - **TypeScript**: Type safety
 - **OpenAI SDK**: API integration
+- **jose**: JWT signing and verification
 - **Radix UI**: Accessible component primitives
 - **Tailwind CSS**: Styling
 - **Lucide React**: Icons

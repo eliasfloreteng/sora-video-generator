@@ -1,5 +1,6 @@
 import { serve } from 'bun';
-import { validateAuth, createSession, getSession, deleteSession, getApiKey } from './auth';
+import { validateAuth, createToken, verifyToken } from './auth';
+import { authenticateRequest } from './auth-middleware';
 import { createVideoGeneration, getJob, getAllJobs, getVideoStream } from './video-service';
 import type { VideoGenerationRequest, AuthRequest } from './types';
 
@@ -28,10 +29,10 @@ const server = serve({
             );
           }
 
-          const sessionId = createSession(authResult.useServerKey, authResult.apiKey);
+          const token = await createToken(authResult.useServerKey, authResult.apiKey);
 
           return Response.json({
-            sessionId,
+            token,
             useServerKey: authResult.useServerKey,
           });
         } catch (error: any) {
@@ -43,33 +44,32 @@ const server = serve({
       },
     },
 
-    // Logout endpoint
+    // Logout endpoint (no-op for stateless auth)
     '/api/logout': {
       async POST(req) {
-        const sessionId = req.headers.get('x-session-id');
-        if (sessionId) {
-          deleteSession(sessionId);
-        }
+        // With JWT, logout is handled client-side by deleting the token
         return Response.json({ success: true });
       },
     },
 
-    // Session validation endpoint
+    // Token validation endpoint
     '/api/session': {
       async GET(req) {
-        const sessionId = req.headers.get('x-session-id');
-        if (!sessionId) {
+        const authHeader = req.headers.get('authorization');
+        if (!authHeader || !authHeader.startsWith('Bearer ')) {
           return Response.json({ valid: false }, { status: 401 });
         }
 
-        const session = getSession(sessionId);
-        if (!session) {
+        const token = authHeader.substring(7);
+        const payload = await verifyToken(token);
+
+        if (!payload) {
           return Response.json({ valid: false }, { status: 401 });
         }
 
         return Response.json({
           valid: true,
-          useServerKey: session.useServerKey,
+          useServerKey: payload.useServerKey,
         });
       },
     },
@@ -77,24 +77,10 @@ const server = serve({
     // Create video generation
     '/api/videos': {
       async POST(req) {
-        const sessionId = req.headers.get('x-session-id');
-        if (!sessionId) {
-          return Response.json(
-            { error: 'Unauthorized' },
-            { status: 401 }
-          );
-        }
-
-        const session = getSession(sessionId);
-        if (!session) {
-          return Response.json(
-            { error: 'Invalid session' },
-            { status: 401 }
-          );
-        }
+        const auth = await authenticateRequest(req);
+        if ('error' in auth) return auth.error;
 
         try {
-          const apiKey = getApiKey(session);
           const body: VideoGenerationRequest = await req.json();
 
           if (!body.prompt) {
@@ -104,7 +90,7 @@ const server = serve({
             );
           }
 
-          const job = await createVideoGeneration(apiKey, body);
+          const job = await createVideoGeneration(auth.apiKey, body);
 
           return Response.json(job);
         } catch (error: any) {
@@ -120,26 +106,12 @@ const server = serve({
     // Get video job status
     '/api/videos/:jobId': {
       async GET(req) {
-        const sessionId = req.headers.get('x-session-id');
-        if (!sessionId) {
-          return Response.json(
-            { error: 'Unauthorized' },
-            { status: 401 }
-          );
-        }
-
-        const session = getSession(sessionId);
-        if (!session) {
-          return Response.json(
-            { error: 'Invalid session' },
-            { status: 401 }
-          );
-        }
+        const auth = await authenticateRequest(req);
+        if ('error' in auth) return auth.error;
 
         try {
-          const apiKey = getApiKey(session);
           const jobId = req.params.jobId;
-          const job = await getJob(apiKey, jobId);
+          const job = await getJob(auth.apiKey, jobId);
 
           if (!job) {
             return Response.json(
@@ -162,26 +134,12 @@ const server = serve({
     // Get multiple video jobs
     '/api/videos/batch': {
       async POST(req) {
-        const sessionId = req.headers.get('x-session-id');
-        if (!sessionId) {
-          return Response.json(
-            { error: 'Unauthorized' },
-            { status: 401 }
-          );
-        }
-
-        const session = getSession(sessionId);
-        if (!session) {
-          return Response.json(
-            { error: 'Invalid session' },
-            { status: 401 }
-          );
-        }
+        const auth = await authenticateRequest(req);
+        if ('error' in auth) return auth.error;
 
         try {
-          const apiKey = getApiKey(session);
           const { jobIds }: { jobIds: string[] } = await req.json();
-          const jobs = await getAllJobs(apiKey, jobIds);
+          const jobs = await getAllJobs(auth.apiKey, jobIds);
           return Response.json(jobs);
         } catch (error: any) {
           console.error('Error fetching batch videos:', error);
@@ -196,26 +154,12 @@ const server = serve({
     // Download/stream video
     '/api/videos/:jobId/download': {
       async GET(req) {
-        const sessionId = req.headers.get('x-session-id');
-        if (!sessionId) {
-          return Response.json(
-            { error: 'Unauthorized' },
-            { status: 401 }
-          );
-        }
-
-        const session = getSession(sessionId);
-        if (!session) {
-          return Response.json(
-            { error: 'Invalid session' },
-            { status: 401 }
-          );
-        }
+        const auth = await authenticateRequest(req);
+        if ('error' in auth) return auth.error;
 
         try {
-          const apiKey = getApiKey(session);
           const jobId = req.params.jobId;
-          const stream = await getVideoStream(apiKey, jobId);
+          const stream = await getVideoStream(auth.apiKey, jobId);
 
           if (!stream) {
             return Response.json(
@@ -249,3 +193,4 @@ const server = serve({
 
 console.log(`🚀 Sora 2 Video Generator running at ${server.url}`);
 console.log(`📁 Environment: ${process.env.NODE_ENV || 'development'}`);
+console.log(`🔐 Authentication: Stateless JWT`);

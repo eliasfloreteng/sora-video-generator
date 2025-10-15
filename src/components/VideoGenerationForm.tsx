@@ -13,11 +13,11 @@ import {
 } from './ui/select';
 
 interface VideoGenerationFormProps {
-  sessionId: string;
+  token: string;
   onVideoCreated: (videoId: string) => void;
 }
 
-export function VideoGenerationForm({ sessionId, onVideoCreated }: VideoGenerationFormProps) {
+export function VideoGenerationForm({ token, onVideoCreated }: VideoGenerationFormProps) {
   const [prompt, setPrompt] = useState('');
   const [duration, setDuration] = useState('8');
   const [resolution, setResolution] = useState('720p');
@@ -35,7 +35,7 @@ export function VideoGenerationForm({ sessionId, onVideoCreated }: VideoGenerati
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-session-id': sessionId,
+          'Authorization': `Bearer ${token}`,
         },
         body: JSON.stringify({
           prompt,
