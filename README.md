@@ -33,9 +33,6 @@ OPENAI_API_KEY=your_openai_api_key_here
 
 # Access password (users can use this password to access the server's API key)
 ACCESS_PASSWORD=your_secure_password_here
-
-# Temporary video storage directory
-TEMP_VIDEO_DIR=./temp_videos
 ```
 
 ### 2. Install Dependencies
@@ -47,11 +44,13 @@ bun install
 ### 3. Run the Application
 
 Development mode (with hot reloading):
+
 ```sh
 bun dev
 ```
 
 Production mode:
+
 ```sh
 bun start
 ```
