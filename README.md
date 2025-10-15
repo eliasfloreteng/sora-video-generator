@@ -8,7 +8,7 @@ A web application for generating, viewing, and downloading videos using OpenAI's
 - **Video Generation**: Create videos with customizable prompts, duration (4-12 seconds), aspect ratio (portrait/landscape), and resolution (720p/1080p)
 - **Real-time Status Polling**: Automatically tracks generation progress with 5-second polling intervals
 - **Progress Indicators**: Visual progress bars showing generation completion percentage (0-100%)
-- **Local Storage Persistence**: Video generation IDs are stored in browser localStorage for later access
+- **Persistent Video Access**: Video generation IDs stored in browser localStorage, retrievable even after server restarts via OpenAI API
 - **Video Download**: Stream and download completed videos directly from the interface
 - **Responsive UI**: Clean, modern interface built with Radix UI and Tailwind CSS
 
@@ -80,6 +80,7 @@ The application will be available at `http://localhost:3000`
 - Progress indicators show generation progress (0-100%)
 - Once completed, a "Download" button appears
 - Video IDs are stored in your browser's localStorage
+- Videos persist even after server restarts (fetched from OpenAI API)
 - Remove videos from your list using the trash icon
 - All video generation IDs persist across sessions
 
@@ -111,8 +112,15 @@ The application will be available at `http://localhost:3000`
 - `POST /api/videos/batch` - Get multiple video jobs
 - `GET /api/videos/:jobId/download` - Download completed video
 
-## Security Notes
+## Architecture Notes
 
+### Video Persistence
+- Video jobs are stored in-memory on the server for quick access
+- If a job isn't found in memory (e.g., after server restart), it's automatically fetched from OpenAI's API
+- This ensures users can always access their videos via stored IDs in localStorage
+- Only video IDs are stored locally - actual video content is streamed from OpenAI
+
+### Security
 - Sessions are stored in-memory (use Redis for production)
 - Videos are not permanently stored on the server
 - API keys are never exposed to the client

@@ -25,6 +25,7 @@ interface VideoListProps {
 export function VideoList({ sessionId, videoIds, onRemoveVideo }: VideoListProps) {
   const [videos, setVideos] = useState<VideoJob[]>([]);
   const [loading, setLoading] = useState(true);
+  const [missingIds, setMissingIds] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     if (videoIds.length === 0) {
@@ -52,7 +53,26 @@ export function VideoList({ sessionId, videoIds, onRemoveVideo }: VideoListProps
 
       if (response.ok) {
         const jobs = await response.json();
-        setVideos(jobs);
+        // Ensure we only set valid video objects
+        const validJobs = Array.isArray(jobs)
+          ? jobs.filter(job => job !== null && job !== undefined && typeof job === 'object' && job.id)
+          : [];
+        setVideos(validJobs);
+
+        // Track missing video IDs (jobs that couldn't be found)
+        const foundIds = new Set(validJobs.map(job => job.id));
+        const currentMissing = new Set<string>();
+        videoIds.forEach(id => {
+          if (!foundIds.has(id)) {
+            currentMissing.add(id);
+            // If a video ID has been missing for more than 3 fetch cycles, remove it
+            if (missingIds.has(id)) {
+              console.warn(`Removing stale video ID: ${id}`);
+              onRemoveVideo(id);
+            }
+          }
+        });
+        setMissingIds(currentMissing);
       }
     } catch (error) {
       console.error('Error fetching videos:', error);
@@ -143,17 +163,19 @@ export function VideoList({ sessionId, videoIds, onRemoveVideo }: VideoListProps
     );
   }
 
+  const validVideos = videos.filter(video => video !== null && video !== undefined);
+
   return (
     <Card>
       <CardHeader>
         <CardTitle>Your Videos</CardTitle>
         <CardDescription>
-          {videos.length} video{videos.length !== 1 ? 's' : ''}
+          {validVideos.length} video{validVideos.length !== 1 ? 's' : ''}
         </CardDescription>
       </CardHeader>
       <CardContent>
         <div className="space-y-4">
-          {videos.map(video => (
+          {validVideos.map(video => (
             <div
               key={video.id}
               className="border rounded-lg p-4 space-y-3"

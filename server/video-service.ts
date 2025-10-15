@@ -136,23 +136,107 @@ export async function pollVideoStatus(apiKey: string, jobId: string): Promise<vo
   }
 }
 
-export function getJob(jobId: string): VideoJob | null {
-  return jobs.get(jobId) || null;
+// Helper function to convert OpenAI video response to our VideoJob format
+function convertOpenAIResponseToJob(response: any): VideoJob {
+  // Map OpenAI status to our internal status
+  let jobStatus: 'pending' | 'processing' | 'completed' | 'failed' = 'processing';
+  if (response.status === 'completed') {
+    jobStatus = 'completed';
+  } else if (response.status === 'failed') {
+    jobStatus = 'failed';
+  } else if (response.status === 'in_progress') {
+    jobStatus = 'processing';
+  } else {
+    jobStatus = 'pending'; // queued or other statuses
+  }
+
+  const job: VideoJob = {
+    id: response.id,
+    status: jobStatus,
+    prompt: '', // We don't have the original prompt from OpenAI
+    createdAt: response.created_at ? response.created_at * 1000 : Date.now(),
+    progress: response.progress,
+  };
+
+  // Extract metadata from OpenAI response if available
+  if ('seconds' in response && response.seconds) {
+    job.duration = parseInt(response.seconds);
+  }
+  if ('size' in response && response.size) {
+    job.resolution = response.size; // Store raw size for now
+  }
+
+  if (job.status === 'failed' && response.error) {
+    job.error = response.error.message || 'Video generation failed';
+  }
+
+  return job;
 }
 
-export function getAllJobs(jobIds: string[]): VideoJob[] {
-  return jobIds
-    .map(id => jobs.get(id))
-    .filter((job): job is VideoJob => job !== null);
+export async function getJob(apiKey: string, jobId: string): Promise<VideoJob | null> {
+  // First check in-memory storage
+  let job = jobs.get(jobId);
+
+  // If not found in memory, try to fetch from OpenAI
+  if (!job) {
+    try {
+      const openai = new OpenAI({ apiKey });
+      const response = await openai.videos.retrieve(jobId);
+
+      job = convertOpenAIResponseToJob(response);
+
+      // Store in memory for future requests
+      jobs.set(jobId, job);
+    } catch (error: any) {
+      console.error(`Failed to fetch video ${jobId} from OpenAI:`, error);
+      return null;
+    }
+  }
+
+  return job || null;
+}
+
+export async function getAllJobs(apiKey: string, jobIds: string[]): Promise<VideoJob[]> {
+  const foundJobs: VideoJob[] = [];
+
+  for (const id of jobIds) {
+    // First check in-memory storage
+    let job = jobs.get(id);
+
+    // If not found in memory, try to fetch from OpenAI
+    if (!job) {
+      try {
+        const openai = new OpenAI({ apiKey });
+        const response = await openai.videos.retrieve(id);
+
+        job = convertOpenAIResponseToJob(response);
+
+        // Store in memory for future requests
+        jobs.set(id, job);
+      } catch (error: any) {
+        console.error(`Failed to fetch video ${id} from OpenAI:`, error);
+        // Skip this video if we can't fetch it
+        continue;
+      }
+    }
+
+    if (job) {
+      foundJobs.push(job);
+    }
+  }
+
+  return foundJobs;
 }
 
 export async function getVideoStream(apiKey: string, jobId: string): Promise<ReadableStream | null> {
-  const job = jobs.get(jobId);
-  if (!job || job.status !== 'completed') {
-    return null;
-  }
-
   try {
+    // First check if the video is completed
+    const job = await getJob(apiKey, jobId);
+    if (!job || job.status !== 'completed') {
+      console.log(`Video ${jobId} not ready for download. Status: ${job?.status || 'not found'}`);
+      return null;
+    }
+
     // Download the video content using the correct API
     const openai = new OpenAI({ apiKey });
     const response = await openai.videos.downloadContent(jobId);

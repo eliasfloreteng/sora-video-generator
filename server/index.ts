@@ -136,17 +136,26 @@ const server = serve({
           );
         }
 
-        const jobId = req.params.jobId;
-        const job = getJob(jobId);
+        try {
+          const apiKey = getApiKey(session);
+          const jobId = req.params.jobId;
+          const job = await getJob(apiKey, jobId);
 
-        if (!job) {
+          if (!job) {
+            return Response.json(
+              { error: 'Job not found' },
+              { status: 404 }
+            );
+          }
+
+          return Response.json(job);
+        } catch (error: any) {
+          console.error('Error fetching video:', error);
           return Response.json(
-            { error: 'Job not found' },
-            { status: 404 }
+            { error: error.message },
+            { status: 500 }
           );
         }
-
-        return Response.json(job);
       },
     },
 
@@ -170,10 +179,12 @@ const server = serve({
         }
 
         try {
+          const apiKey = getApiKey(session);
           const { jobIds }: { jobIds: string[] } = await req.json();
-          const jobs = getAllJobs(jobIds);
+          const jobs = await getAllJobs(apiKey, jobIds);
           return Response.json(jobs);
         } catch (error: any) {
+          console.error('Error fetching batch videos:', error);
           return Response.json(
             { error: error.message },
             { status: 400 }
