@@ -22,9 +22,3 @@ export interface AuthRequest {
   password?: string;
   apiKey?: string;
 }
-
-export interface SessionData {
-  authenticated: boolean;
-  useServerKey: boolean;
-  userApiKey?: string;
-}

@@ -4,11 +4,13 @@ A web application for generating, viewing, and downloading videos using OpenAI's
 
 ## Features
 
+- **Stateless JWT Authentication**: Secure, token-based authentication using jose library - no server-side session storage
 - **Dual Authentication**: Use a shared password for server-managed API key, or provide your own OpenAI API key
+- **Client-side Storage**: All video IDs stored in browser localStorage - no server-side video tracking
+- **Direct OpenAI Integration**: Batch endpoint fetches video status directly from OpenAI API without server caching
 - **Video Generation**: Create videos with customizable prompts, duration (4-12 seconds), aspect ratio (portrait/landscape), and resolution (720p/1080p)
 - **Real-time Status Polling**: Automatically tracks generation progress with 5-second polling intervals
 - **Progress Indicators**: Visual progress bars showing generation completion percentage (0-100%)
-- **Local Storage Persistence**: Video generation IDs are stored in browser localStorage for later access
 - **Video Download**: Stream and download completed videos directly from the interface
 - **Responsive UI**: Clean, modern interface built with Radix UI and Tailwind CSS
 
@@ -33,6 +35,9 @@ OPENAI_API_KEY=your_openai_api_key_here
 
 # Access password (users can use this password to access the server's API key)
 ACCESS_PASSWORD=your_secure_password_here
+
+# JWT secret for stateless authentication (change in production)
+JWT_SECRET=your_jwt_secret_here
 ```
 
 ### 2. Install Dependencies
@@ -86,8 +91,9 @@ The application will be available at `http://localhost:3000`
 
 ### Backend (`server/`)
 
-- **auth.ts**: Session management and authentication logic
-- **video-service.ts**: OpenAI API integration with polling mechanism
+- **jwt.ts**: Stateless JWT token creation and verification using jose
+- **auth.ts**: Credential validation (no session storage)
+- **video-service.ts**: OpenAI API integration - fetches video status directly from API
 - **types.ts**: TypeScript interfaces
 - **index.ts**: Main server with API routes
 
@@ -97,31 +103,45 @@ The application will be available at `http://localhost:3000`
 - **components/AuthForm.tsx**: Login interface
 - **components/VideoGenerationForm.tsx**: Video creation form
 - **components/VideoList.tsx**: Video status and download manager
-- **hooks/useAuth.ts**: Authentication state management
-- **hooks/useVideoStorage.ts**: localStorage integration
+- **hooks/useAuth.ts**: JWT-based authentication state management
+- **hooks/useVideoStorage.ts**: localStorage integration for video IDs
+
+### Key Architectural Changes
+
+- **Stateless Server**: No in-memory storage of sessions or video jobs
+- **JWT Tokens**: Authentication uses signed JWT tokens (7-day expiration)
+- **Direct API Queries**: Video batch endpoint queries OpenAI API directly for each job ID
+- **Client-side State**: All video tracking happens in browser localStorage
+- **Scalability**: Server can be horizontally scaled without shared session state
 
 ## API Endpoints
 
-- `POST /api/auth` - Authenticate with password or API key
-- `POST /api/logout` - End session
-- `GET /api/session` - Validate current session
-- `POST /api/videos` - Create video generation job
-- `GET /api/videos/:jobId` - Get video job status
-- `POST /api/videos/batch` - Get multiple video jobs
-- `GET /api/videos/:jobId/download` - Download completed video
+All authenticated endpoints require `Authorization: Bearer <token>` header.
+
+- `POST /api/auth` - Authenticate with password or API key, returns JWT token
+- `POST /api/logout` - Logout (stateless, just returns success)
+- `GET /api/session` - Validate JWT token
+- `POST /api/videos` - Create video generation job, returns job ID
+- `GET /api/videos/:jobId` - Get video job status (fetched from OpenAI API)
+- `POST /api/videos/batch` - Get multiple video jobs (fetched from OpenAI API in parallel)
+- `GET /api/videos/:jobId/download` - Download completed video from OpenAI
 
 ## Security Notes
 
-- Sessions are stored in-memory (use Redis for production)
-- Videos are not permanently stored on the server
-- API keys are never exposed to the client
-- Each user's API key is isolated to their session
+- **Stateless Authentication**: JWT tokens signed with HS256 algorithm
+- **No Server-side Storage**: No sessions or video jobs stored on server
+- **Token Expiration**: JWT tokens expire after 7 days
+- **Secure Secrets**: Change `JWT_SECRET` in production to a strong random value
+- **Videos Not Stored**: Videos are never stored on server, fetched directly from OpenAI
+- **API Keys Protected**: API keys are never exposed to the client, encoded in JWT payload
+- **Horizontal Scaling**: Stateless design allows easy horizontal scaling
 
 ## Technologies
 
 - **Bun**: Runtime and package manager
 - **React 19**: UI framework
 - **TypeScript**: Type safety
+- **jose**: JWT creation and verification
 - **OpenAI SDK**: API integration
 - **Radix UI**: Accessible component primitives
 - **Tailwind CSS**: Styling

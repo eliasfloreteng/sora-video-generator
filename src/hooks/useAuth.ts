@@ -2,33 +2,33 @@ import { useState, useEffect } from 'react';
 
 interface AuthState {
   authenticated: boolean;
-  sessionId: string | null;
+  token: string | null;
   useServerKey: boolean;
 }
 
 export function useAuth() {
   const [authState, setAuthState] = useState<AuthState>({
     authenticated: false,
-    sessionId: null,
+    token: null,
     useServerKey: false,
   });
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Check for existing session
-    const sessionId = localStorage.getItem('sessionId');
-    if (sessionId) {
-      validateSession(sessionId);
+    // Check for existing token
+    const token = localStorage.getItem('authToken');
+    if (token) {
+      validateToken(token);
     } else {
       setLoading(false);
     }
   }, []);
 
-  async function validateSession(sessionId: string) {
+  async function validateToken(token: string) {
     try {
       const response = await fetch('/api/session', {
         headers: {
-          'x-session-id': sessionId,
+          'authorization': `Bearer ${token}`,
         },
       });
 
@@ -37,18 +37,18 @@ export function useAuth() {
         if (data.valid) {
           setAuthState({
             authenticated: true,
-            sessionId,
+            token,
             useServerKey: data.useServerKey,
           });
         } else {
-          localStorage.removeItem('sessionId');
+          localStorage.removeItem('authToken');
         }
       } else {
-        localStorage.removeItem('sessionId');
+        localStorage.removeItem('authToken');
       }
     } catch (error) {
-      console.error('Error validating session:', error);
-      localStorage.removeItem('sessionId');
+      console.error('Error validating token:', error);
+      localStorage.removeItem('authToken');
     } finally {
       setLoading(false);
     }
@@ -70,10 +70,10 @@ export function useAuth() {
       }
 
       const data = await response.json();
-      localStorage.setItem('sessionId', data.sessionId);
+      localStorage.setItem('authToken', data.token);
       setAuthState({
         authenticated: true,
-        sessionId: data.sessionId,
+        token: data.token,
         useServerKey: data.useServerKey,
       });
 
@@ -84,23 +84,18 @@ export function useAuth() {
   }
 
   async function logout() {
-    if (authState.sessionId) {
-      try {
-        await fetch('/api/logout', {
-          method: 'POST',
-          headers: {
-            'x-session-id': authState.sessionId,
-          },
-        });
-      } catch (error) {
-        console.error('Error logging out:', error);
-      }
+    try {
+      await fetch('/api/logout', {
+        method: 'POST',
+      });
+    } catch (error) {
+      console.error('Error logging out:', error);
     }
 
-    localStorage.removeItem('sessionId');
+    localStorage.removeItem('authToken');
     setAuthState({
       authenticated: false,
-      sessionId: null,
+      token: null,
       useServerKey: false,
     });
   }

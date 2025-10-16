@@ -9,7 +9,7 @@ import { Loader2, LogOut } from 'lucide-react';
 import './index.css';
 
 export function App() {
-  const { authenticated, sessionId, useServerKey, loading, login, logout } = useAuth();
+  const { authenticated, token, useServerKey, loading, login, logout } = useAuth();
   const { videoIds, addVideoId, removeVideoId } = useVideoStorage();
 
   if (loading) {
@@ -43,13 +43,13 @@ export function App() {
         <div className="grid gap-8 md:grid-cols-2">
           <div>
             <VideoGenerationForm
-              sessionId={sessionId!}
+              token={token!}
               onVideoCreated={addVideoId}
             />
           </div>
           <div>
             <VideoList
-              sessionId={sessionId!}
+              token={token!}
               videoIds={videoIds}
               onRemoveVideo={removeVideoId}
             />
