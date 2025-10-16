@@ -1,6 +1,6 @@
 import { serve } from 'bun';
 import { validateAuth } from './auth';
-import { createVideoGeneration, getVideoStatus, getBatchVideoStatus, getVideoStream } from './video-service';
+import { createVideoGeneration, getVideoStatus, getBatchVideoStatus, getVideoStream, getThumbnailStream } from './video-service';
 import { createToken, verifyToken, getApiKey } from './jwt';
 import type { VideoGenerationRequest, AuthRequest } from './types';
 
@@ -235,6 +235,54 @@ const server = serve({
           });
         } catch (error: any) {
           console.error('Error downloading video:', error);
+          return Response.json(
+            { error: error.message },
+            { status: 500 }
+          );
+        }
+      },
+    },
+
+    // Get video thumbnail
+    '/api/videos/:jobId/thumbnail': {
+      async GET(req) {
+        const authHeader = req.headers.get('authorization');
+        if (!authHeader || !authHeader.startsWith('Bearer ')) {
+          return Response.json(
+            { error: 'Unauthorized' },
+            { status: 401 }
+          );
+        }
+
+        const token = authHeader.substring(7);
+        const payload = await verifyToken(token);
+        if (!payload) {
+          return Response.json(
+            { error: 'Invalid token' },
+            { status: 401 }
+          );
+        }
+
+        try {
+          const apiKey = getApiKey(payload);
+          const jobId = req.params.jobId;
+          const stream = await getThumbnailStream(apiKey, jobId);
+
+          if (!stream) {
+            return Response.json(
+              { error: 'Thumbnail not available' },
+              { status: 404 }
+            );
+          }
+
+          return new Response(stream, {
+            headers: {
+              'Content-Type': 'image/webp',
+              'Cache-Control': 'public, max-age=31536000',
+            },
+          });
+        } catch (error: any) {
+          console.error('Error fetching thumbnail:', error);
           return Response.json(
             { error: error.message },
             { status: 500 }

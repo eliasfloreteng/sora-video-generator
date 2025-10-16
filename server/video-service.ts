@@ -129,3 +129,20 @@ export async function getVideoStream(apiKey: string, jobId: string): Promise<Rea
     return null;
   }
 }
+
+export async function getThumbnailStream(apiKey: string, jobId: string): Promise<ReadableStream | null> {
+  try {
+    // Download the thumbnail directly from OpenAI API
+    const openai = new OpenAI({ apiKey });
+    const response = await openai.videos.downloadContent(jobId, {
+      variant: 'thumbnail',
+    });
+
+    // Convert the response to a ReadableStream
+    const blob = await response.blob();
+    return blob.stream();
+  } catch (error) {
+    console.error('Error fetching thumbnail:', error);
+    return null;
+  }
+}

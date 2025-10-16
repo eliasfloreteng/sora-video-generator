@@ -48,9 +48,37 @@ export function VideoList({
   const [videos, setVideos] = useState<VideoJob[]>([])
   const [loading, setLoading] = useState(true)
   const [downloadingId, setDownloadingId] = useState<string | null>(null)
+  const [thumbnailUrls, setThumbnailUrls] = useState<Map<string, string>>(
+    new Map()
+  )
 
   // Track metadata size to detect changes
   const metadataSize = videoMetadata.size
+
+  const fetchThumbnail = useCallback(
+    async (videoId: string) => {
+      try {
+        const response = await fetch(`/api/videos/${videoId}/thumbnail`, {
+          headers: {
+            authorization: `Bearer ${token}`,
+          },
+        })
+
+        if (response.ok) {
+          const blob = await response.blob()
+          const url = URL.createObjectURL(blob)
+          setThumbnailUrls((prev) => {
+            const newMap = new Map(prev)
+            newMap.set(videoId, url)
+            return newMap
+          })
+        }
+      } catch (error) {
+        console.error("Error fetching thumbnail:", error)
+      }
+    },
+    [token]
+  )
 
   const fetchVideos = useCallback(async () => {
     try {
@@ -83,13 +111,20 @@ export function VideoList({
         })
 
         setVideos(enrichedJobs)
+
+        // Fetch thumbnails for completed videos
+        enrichedJobs.forEach((job: VideoJob) => {
+          if (job.status === "completed" && !thumbnailUrls.has(job.id)) {
+            fetchThumbnail(job.id)
+          }
+        })
       }
     } catch (error) {
       console.error("Error fetching videos:", error)
     } finally {
       setLoading(false)
     }
-  }, [token, videoIds, videoMetadata, metadataSize, isMetadataLoaded])
+  }, [token, videoIds, videoMetadata, metadataSize, isMetadataLoaded, thumbnailUrls, fetchThumbnail])
 
   useEffect(() => {
     // Don't fetch until metadata is loaded from localStorage
@@ -108,6 +143,15 @@ export function VideoList({
 
     return () => clearInterval(interval)
   }, [videoIds, fetchVideos, isMetadataLoaded])
+
+  // Cleanup object URLs on unmount
+  useEffect(() => {
+    return () => {
+      thumbnailUrls.forEach((url) => {
+        URL.revokeObjectURL(url)
+      })
+    }
+  }, [thumbnailUrls])
 
   async function handleDownload(videoId: string) {
     setDownloadingId(videoId)
@@ -209,6 +253,21 @@ export function VideoList({
           {videos.map((video) => (
             <div key={video.id} className="border rounded-lg p-4 space-y-3">
               <div className="flex items-start justify-between gap-4">
+                {/* Thumbnail */}
+                {video.status === "completed" && thumbnailUrls.has(video.id) && (
+                  <div className="flex-shrink-0">
+                    <img
+                      src={thumbnailUrls.get(video.id)}
+                      alt={`Thumbnail for ${video.prompt}`}
+                      className="w-32 h-24 object-cover rounded border"
+                      onError={(e) => {
+                        // Hide thumbnail if it fails to load
+                        e.currentTarget.style.display = "none"
+                      }}
+                    />
+                  </div>
+                )}
+
                 <div className="flex-1 min-w-0">
                   <p className="font-medium text-sm line-clamp-2 mb-1">
                     {video.prompt}

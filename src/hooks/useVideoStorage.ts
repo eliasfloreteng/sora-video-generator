@@ -10,6 +10,7 @@ export interface VideoMetadata {
   resolution?: string
   aspectRatio?: "portrait" | "landscape"
   createdAt: number
+  thumbnailUrl?: string
 }
 
 export function useVideoStorage() {
