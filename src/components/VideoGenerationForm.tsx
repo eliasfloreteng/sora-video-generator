@@ -11,13 +11,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from './ui/select';
+import type { VideoMetadata } from '../hooks/useVideoStorage';
 
 interface VideoGenerationFormProps {
-  sessionId: string;
-  onVideoCreated: (videoId: string) => void;
+  token: string;
+  onVideoCreated: (metadata: VideoMetadata) => void;
 }
 
-export function VideoGenerationForm({ sessionId, onVideoCreated }: VideoGenerationFormProps) {
+export function VideoGenerationForm({ token, onVideoCreated }: VideoGenerationFormProps) {
   const [prompt, setPrompt] = useState('');
   const [duration, setDuration] = useState('8');
   const [resolution, setResolution] = useState('720p');
@@ -35,7 +36,7 @@ export function VideoGenerationForm({ sessionId, onVideoCreated }: VideoGenerati
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-session-id': sessionId,
+          'authorization': `Bearer ${token}`,
         },
         body: JSON.stringify({
           prompt,
@@ -51,7 +52,17 @@ export function VideoGenerationForm({ sessionId, onVideoCreated }: VideoGenerati
       }
 
       const job = await response.json();
-      onVideoCreated(job.id);
+
+      // Save video metadata locally
+      onVideoCreated({
+        id: job.id,
+        prompt,
+        duration: parseInt(duration),
+        resolution,
+        aspectRatio,
+        createdAt: Date.now(),
+      });
+
       setPrompt('');
     } catch (err: any) {
       setError(err.message);

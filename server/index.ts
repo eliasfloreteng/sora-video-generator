@@ -1,6 +1,7 @@
 import { serve } from 'bun';
-import { validateAuth, createSession, getSession, deleteSession, getApiKey } from './auth';
-import { createVideoGeneration, getJob, getAllJobs, getVideoStream } from './video-service';
+import { validateAuth } from './auth';
+import { createVideoGeneration, getVideoStatus, getBatchVideoStatus, getVideoStream, getThumbnailStream } from './video-service';
+import { createToken, verifyToken, getApiKey } from './jwt';
 import type { VideoGenerationRequest, AuthRequest } from './types';
 
 // Import the frontend build
@@ -28,10 +29,13 @@ const server = serve({
             );
           }
 
-          const sessionId = createSession(authResult.useServerKey, authResult.apiKey);
+          const token = await createToken({
+            useServerKey: authResult.useServerKey,
+            userApiKey: authResult.apiKey,
+          });
 
           return Response.json({
-            sessionId,
+            token,
             useServerKey: authResult.useServerKey,
           });
         } catch (error: any) {
@@ -43,33 +47,30 @@ const server = serve({
       },
     },
 
-    // Logout endpoint
+    // Logout endpoint (now stateless, just returns success)
     '/api/logout': {
-      async POST(req) {
-        const sessionId = req.headers.get('x-session-id');
-        if (sessionId) {
-          deleteSession(sessionId);
-        }
+      async POST() {
         return Response.json({ success: true });
       },
     },
 
-    // Session validation endpoint
+    // Token validation endpoint
     '/api/session': {
       async GET(req) {
-        const sessionId = req.headers.get('x-session-id');
-        if (!sessionId) {
+        const authHeader = req.headers.get('authorization');
+        if (!authHeader || !authHeader.startsWith('Bearer ')) {
           return Response.json({ valid: false }, { status: 401 });
         }
 
-        const session = getSession(sessionId);
-        if (!session) {
+        const token = authHeader.substring(7);
+        const payload = await verifyToken(token);
+        if (!payload) {
           return Response.json({ valid: false }, { status: 401 });
         }
 
         return Response.json({
           valid: true,
-          useServerKey: session.useServerKey,
+          useServerKey: payload.useServerKey,
         });
       },
     },
@@ -77,24 +78,25 @@ const server = serve({
     // Create video generation
     '/api/videos': {
       async POST(req) {
-        const sessionId = req.headers.get('x-session-id');
-        if (!sessionId) {
+        const authHeader = req.headers.get('authorization');
+        if (!authHeader || !authHeader.startsWith('Bearer ')) {
           return Response.json(
             { error: 'Unauthorized' },
             { status: 401 }
           );
         }
 
-        const session = getSession(sessionId);
-        if (!session) {
+        const token = authHeader.substring(7);
+        const payload = await verifyToken(token);
+        if (!payload) {
           return Response.json(
-            { error: 'Invalid session' },
+            { error: 'Invalid token' },
             { status: 401 }
           );
         }
 
         try {
-          const apiKey = getApiKey(session);
+          const apiKey = getApiKey(payload);
           const body: VideoGenerationRequest = await req.json();
 
           if (!body.prompt) {
@@ -104,9 +106,9 @@ const server = serve({
             );
           }
 
-          const job = await createVideoGeneration(apiKey, body);
+          const jobId = await createVideoGeneration(apiKey, body);
 
-          return Response.json(job);
+          return Response.json({ id: jobId });
         } catch (error: any) {
           console.error('Error creating video:', error);
           return Response.json(
@@ -120,58 +122,69 @@ const server = serve({
     // Get video job status
     '/api/videos/:jobId': {
       async GET(req) {
-        const sessionId = req.headers.get('x-session-id');
-        if (!sessionId) {
+        const authHeader = req.headers.get('authorization');
+        if (!authHeader || !authHeader.startsWith('Bearer ')) {
           return Response.json(
             { error: 'Unauthorized' },
             { status: 401 }
           );
         }
 
-        const session = getSession(sessionId);
-        if (!session) {
+        const token = authHeader.substring(7);
+        const payload = await verifyToken(token);
+        if (!payload) {
           return Response.json(
-            { error: 'Invalid session' },
-            { status: 401 }
-          );
-        }
-
-        const jobId = req.params.jobId;
-        const job = getJob(jobId);
-
-        if (!job) {
-          return Response.json(
-            { error: 'Job not found' },
-            { status: 404 }
-          );
-        }
-
-        return Response.json(job);
-      },
-    },
-
-    // Get multiple video jobs
-    '/api/videos/batch': {
-      async POST(req) {
-        const sessionId = req.headers.get('x-session-id');
-        if (!sessionId) {
-          return Response.json(
-            { error: 'Unauthorized' },
-            { status: 401 }
-          );
-        }
-
-        const session = getSession(sessionId);
-        if (!session) {
-          return Response.json(
-            { error: 'Invalid session' },
+            { error: 'Invalid token' },
             { status: 401 }
           );
         }
 
         try {
+          const apiKey = getApiKey(payload);
+          const jobId = req.params.jobId;
+          const job = await getVideoStatus(apiKey, jobId);
+
+          if (!job) {
+            return Response.json(
+              { error: 'Job not found' },
+              { status: 404 }
+            );
+          }
+
+          return Response.json(job);
+        } catch (error: any) {
+          return Response.json(
+            { error: error.message },
+            { status: 500 }
+          );
+        }
+      },
+    },
+
+    // Get multiple video jobs (fetch directly from OpenAI)
+    '/api/videos/batch': {
+      async POST(req) {
+        const authHeader = req.headers.get('authorization');
+        if (!authHeader || !authHeader.startsWith('Bearer ')) {
+          return Response.json(
+            { error: 'Unauthorized' },
+            { status: 401 }
+          );
+        }
+
+        const token = authHeader.substring(7);
+        const payload = await verifyToken(token);
+        if (!payload) {
+          return Response.json(
+            { error: 'Invalid token' },
+            { status: 401 }
+          );
+        }
+
+        try {
+          const apiKey = getApiKey(payload);
           const { jobIds }: { jobIds: string[] } = await req.json();
-          const jobs = getAllJobs(jobIds);
+          const jobs = await getBatchVideoStatus(apiKey, jobIds);
           return Response.json(jobs);
         } catch (error: any) {
           return Response.json(
@@ -185,24 +198,25 @@ const server = serve({
     // Download/stream video
     '/api/videos/:jobId/download': {
       async GET(req) {
-        const sessionId = req.headers.get('x-session-id');
-        if (!sessionId) {
+        const authHeader = req.headers.get('authorization');
+        if (!authHeader || !authHeader.startsWith('Bearer ')) {
           return Response.json(
             { error: 'Unauthorized' },
             { status: 401 }
           );
         }
 
-        const session = getSession(sessionId);
-        if (!session) {
+        const token = authHeader.substring(7);
+        const payload = await verifyToken(token);
+        if (!payload) {
           return Response.json(
-            { error: 'Invalid session' },
+            { error: 'Invalid token' },
             { status: 401 }
           );
         }
 
         try {
-          const apiKey = getApiKey(session);
+          const apiKey = getApiKey(payload);
           const jobId = req.params.jobId;
           const stream = await getVideoStream(apiKey, jobId);
 
@@ -221,6 +235,54 @@ const server = serve({
           });
         } catch (error: any) {
           console.error('Error downloading video:', error);
+          return Response.json(
+            { error: error.message },
+            { status: 500 }
+          );
+        }
+      },
+    },
+
+    // Get video thumbnail
+    '/api/videos/:jobId/thumbnail': {
+      async GET(req) {
+        const authHeader = req.headers.get('authorization');
+        if (!authHeader || !authHeader.startsWith('Bearer ')) {
+          return Response.json(
+            { error: 'Unauthorized' },
+            { status: 401 }
+          );
+        }
+
+        const token = authHeader.substring(7);
+        const payload = await verifyToken(token);
+        if (!payload) {
+          return Response.json(
+            { error: 'Invalid token' },
+            { status: 401 }
+          );
+        }
+
+        try {
+          const apiKey = getApiKey(payload);
+          const jobId = req.params.jobId;
+          const stream = await getThumbnailStream(apiKey, jobId);
+
+          if (!stream) {
+            return Response.json(
+              { error: 'Thumbnail not available' },
+              { status: 404 }
+            );
+          }
+
+          return new Response(stream, {
+            headers: {
+              'Content-Type': 'image/webp',
+              'Cache-Control': 'public, max-age=31536000',
+            },
+          });
+        } catch (error: any) {
+          console.error('Error fetching thumbnail:', error);
           return Response.json(
             { error: error.message },
             { status: 500 }
