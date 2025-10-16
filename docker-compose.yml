@@ -1,0 +1,14 @@
+services:
+  videogen:
+    build: .
+    image: videogen
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      # Copy these from your .env file or set them here
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - ACCESS_PASSWORD=${ACCESS_PASSWORD}
+      - JWT_SECRET=${JWT_SECRET}
+    restart: unless-stopped
