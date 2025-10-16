@@ -10,7 +10,7 @@ import './index.css';
 
 export function App() {
   const { authenticated, token, useServerKey, loading, login, logout } = useAuth();
-  const { videoIds, addVideoId, removeVideoId } = useVideoStorage();
+  const { videoIds, videoMetadata, isLoaded, addVideo, removeVideoId } = useVideoStorage();
 
   if (loading) {
     return (
@@ -44,13 +44,15 @@ export function App() {
           <div>
             <VideoGenerationForm
               token={token!}
-              onVideoCreated={addVideoId}
+              onVideoCreated={addVideo}
             />
           </div>
           <div>
             <VideoList
               token={token!}
               videoIds={videoIds}
+              videoMetadata={videoMetadata}
+              isMetadataLoaded={isLoaded}
               onRemoveVideo={removeVideoId}
             />
           </div>
