@@ -25,6 +25,7 @@ interface VideoListProps {
 export function VideoList({ token, videoIds, onRemoveVideo }: VideoListProps) {
   const [videos, setVideos] = useState<VideoJob[]>([]);
   const [loading, setLoading] = useState(true);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
   useEffect(() => {
     if (videoIds.length === 0) {
@@ -62,6 +63,7 @@ export function VideoList({ token, videoIds, onRemoveVideo }: VideoListProps) {
   }
 
   async function handleDownload(videoId: string) {
+    setDownloadingId(videoId);
     try {
       const response = await fetch(`/api/videos/${videoId}/download`, {
         headers: {
@@ -85,6 +87,8 @@ export function VideoList({ token, videoIds, onRemoveVideo }: VideoListProps) {
     } catch (error) {
       console.error('Error downloading video:', error);
       alert('Failed to download video');
+    } finally {
+      setDownloadingId(null);
     }
   }
 
@@ -207,10 +211,20 @@ export function VideoList({ token, videoIds, onRemoveVideo }: VideoListProps) {
                     <Button
                       size="sm"
                       onClick={() => handleDownload(video.id)}
+                      disabled={downloadingId === video.id}
                       className="gap-2"
                     >
-                      <Download className="w-4 h-4" />
-                      Download
+                      {downloadingId === video.id ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          Downloading...
+                        </>
+                      ) : (
+                        <>
+                          <Download className="w-4 h-4" />
+                          Download
+                        </>
+                      )}
                     </Button>
                   )}
                   <Button
